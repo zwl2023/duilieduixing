@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生队形生成器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f7f7f7;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .container {
+            max-width: 500px;
+            margin: 40px auto;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px #0001;
+            padding: 32px;
+        }
+        
+        h2 {
+            text-align: center;
+        }
+        
+        label {
+            display: block;
+            margin-top: 16px;
+        }
+        
+        input,
+        select {
+            width: 100%;
+            padding: 8px;
+            margin-top: 4px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            /* 关键属性 */
+        }
+        
+        button {
+            margin-top: 24px;
+            width: 100%;
+            padding: 12px;
+            background: #0078d7;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #005fa3;
+        }
+        
+        .error {
+            color: #d8000c;
+            background: #ffd2d2;
+            padding: 8px;
+            border-radius: 4px;
+            margin-top: 12px;
+        }
+        
+        .formation {
+            margin-top: 32px;
+            text-align: center;
+        }
+        
+        table {
+            margin: 0 auto;
+            border-collapse: collapse;
+        }
+        
+        td {
+            width: 32px;
+            height: 32px;
+            text-align: center;
+            font-size: 22px;
+            border: 1px solid white;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>学生队形生成器</h2>
+        <label>女生数 <input type="number" id="girls" min="0" required></label>
+        <label>男生数 <input type="number" id="boys" min="0" required></label>
+
+        <label>队列类型
+            <select id="formationType" onchange="updateFormationOptions()">
+                <option value="matrix">矩阵队列</option>
+                <option value="circle">圆形队列</option>
+                <option value="fan">扇形队列</option>
+            </select>
+        </label>
+
+        <div id="matrixOptions">
+            <label>行数 <input type="number" id="rows" min="1" required></label>
+            <label>列数 <input type="number" id="cols" min="1" required></label>
+            <label>老师位置
+                <select id="teacherPos">
+                    <option value="front">队列前面</option>
+                    <option value="middle">队列中间</option>
+                </select>
+            </label>
+        </div>
+
+        <div id="circleOptions" style="display:none;">
+            <label>半径 <input type="number" id="radius" min="1" value="8" required></label>
+            <input type="hidden" id="circleTeacherPos" value="center">
+        </div>
+
+        <div id="fanOptions" style="display:none;">
+            <label>半径 <input type="number" id="fanRadius" min="1" value="8" required></label>
+            <label>角度 <input type="number" id="fanAngle" min="1" max="180" value="120" required></label>
+            <input type="hidden" id="fanTeacherPos" value="center">
+        </div>
+        <label>排列方式
+        <select id="mixedGender">
+            <option value="true">男女混排</option>
+            <option value="false">按性别分组</option>
+            <option value="alternate">男女交替</option>
+        </select>
+    </label>
+        <button onclick="generateFormation()">生成队形</button>
+        <div id="error" class="error" style="display:none;"></div>
+        <div id="formation" class="formation"></div>
+    </div>
+    <script>
+        function updateFormationOptions() {
+            const formationType = document.getElementById('formationType').value;
+            document.getElementById('matrixOptions').style.display = formationType === 'matrix' ? 'block' : 'none';
+            document.getElementById('circleOptions').style.display = formationType === 'circle' ? 'block' : 'none';
+            document.getElementById('fanOptions').style.display = formationType === 'fan' ? 'block' : 'none';
+        }
+
+        function generateFormation() {
+            const girls = parseInt(document.getElementById('girls').value);
+            const boys = parseInt(document.getElementById('boys').value);
+            const total = boys + girls;
+            const formationType = document.getElementById('formationType').value;
+
+            let rows, cols, teacherPos, radius, fanRadius, fanAngle, fanTeacherPos;
+
+            if (formationType === 'matrix') {
+                rows = parseInt(document.getElementById('rows').value);
+                cols = parseInt(document.getElementById('cols').value);
+                teacherPos = document.getElementById('teacherPos').value;
+            } else if (formationType === 'circle') {
+                radius = parseInt(document.getElementById('radius').value);
+                teacherPos = 'center';
+            } else if (formationType === 'fan') {
+                fanRadius = parseInt(document.getElementById('fanRadius').value);
+                fanAngle = parseInt(document.getElementById('fanAngle').value);
+                teacherPos = 'center';
+            }
+            const errorDiv = document.getElementById('error');
+            const formationDiv = document.getElementById('formation');
+            errorDiv.style.display = 'none';
+            formationDiv.innerHTML = '';
+
+            // 校验
+            if (isNaN(girls) || isNaN(boys) || total < 1) {
+                showError('请输入有效的男生数和女生数');
+                return;
+            }
+
+            if (formationType === 'matrix' && (isNaN(rows) || isNaN(cols))) {
+                showError('请填写矩阵队列的行数和列数');
+                return;
+            } else if (formationType === 'circle' && isNaN(radius)) {
+                showError('请填写圆形队列的半径');
+                return;
+            } else if (formationType === 'fan' && (isNaN(fanRadius) || isNaN(fanAngle))) {
+                showError('请填写扇形队列的半径和角度');
+                return;
+            }
+            if (girls < 0 || boys < 0 || total < 1 || rows < 1 || cols < 1) {
+                showError('所有数值必须为正数');
+                return;
+            }
+            if (girls + boys !== total) {
+                showError('女生数和男生数之和必须等于学生总数');
+                return;
+            }
+            if (rows * cols < total) {
+                showError('队形格子数不足以容纳所有学生');
+                return;
+            }
+
+            // 生成学生队列
+            let femaleCount = 0,
+                maleCount = 0;
+            let students = Array(girls).fill('O').concat(Array(boys).fill('X'));
+
+            // 根据选择的排列方式处理
+            const mixedGender = document.getElementById('mixedGender').value;
+            if (mixedGender === 'true') {
+                students = shuffle(students);
+            } else if (mixedGender === 'false') {
+                students = shuffle(Array(girls).fill('O')).concat(shuffle(Array(boys).fill('X')));
+            } else if (mixedGender === 'alternate') {
+                const girlsArr = Array(girls).fill('O');
+                const boysArr = Array(boys).fill('X');
+                students = [];
+                for (let i = 0; i < Math.max(girlsArr.length, boysArr.length); i++) {
+                    if (i < girlsArr.length) students.push(girlsArr[i]);
+                    if (i < boysArr.length) students.push(boysArr[i]);
+                }
+            }
+
+            let html = '';
+
+            if (formationType === 'matrix') {
+                // 矩阵队列逻辑
+                while (students.length < rows * cols) {
+                    students.push('');
+                }
+
+                let tableRows = [];
+                for (let r = 0; r < rows; r++) {
+                    let rowHtml = '<tr>';
+                    for (let c = 0; c < cols; c++) {
+                        const idx = r * cols + c;
+                        rowHtml += `<td>${students[idx] || ''}</td>`;
+                    }
+                    rowHtml += '</tr>';
+                    tableRows.push(rowHtml);
+                }
+
+                // 插入老师行
+                let teacherRow = `<tr><td colspan="${cols}" style="font-size:28px;">△</td></tr>`;
+                if (teacherPos === 'front') {
+                    tableRows.unshift(teacherRow);
+                } else if (teacherPos === 'middle') {
+                    const mid = Math.floor(tableRows.length / 2);
+                    tableRows.splice(mid, 0, teacherRow);
+                }
+
+                html = '<table>' + tableRows.join('') + '</table>';
+            } else if (formationType === 'circle') {
+                // 圆形队列逻辑
+                html = '<svg width="500" height="500" style="border:1px solid #ccc">';
+                const centerX = 250,
+                    centerY = 250;
+
+                // 绘制老师(圆心)
+                html += `<text x="${centerX}" y="${centerY}" text-anchor="middle" dominant-baseline="middle" font-size="22px">△</text>`;
+
+                // 计算学生位置
+                const angleStep = (2 * Math.PI) / students.length;
+                for (let i = 0; i < students.length; i++) {
+                    const angle = i * angleStep;
+                    const x = centerX + radius * 20 * Math.cos(angle);
+                    const y = centerY + radius * 20 * Math.sin(angle);
+
+                    html += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="22px">${students[i]}</text>`;
+                }
+
+                html += '</svg>';
+            } else if (formationType === 'fan') {
+                // 扇形队列逻辑
+                html = '<svg width="500" height="500" style="border:1px solid #ccc">';
+                const centerX = 250,
+                    centerY = 250;
+
+                // 绘制老师(固定圆心)
+                html += `<text x="${centerX}" y="${centerY}" text-anchor="middle" dominant-baseline="middle" font-size="28px">△</text>`;
+                html += `<text x="${centerX}" y="${centerY+7}" text-anchor="middle" fill="white">△</text>`;
+
+                // 计算学生位置
+                const angleStep = (fanAngle * Math.PI / 180) / (students.length - 1);
+                const startAngle = (180 - fanAngle) * Math.PI / 180;
+
+                for (let i = 0; i < students.length; i++) {
+                    const angle = startAngle + i * angleStep;
+                    const x = centerX + fanRadius * 20 * Math.cos(angle);
+                    const y = centerY - fanRadius * 20 * Math.sin(angle);
+
+                    html += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="22px">${students[i]}</text>`;
+                    html += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="22px">${students[i]}</text>`;
+                }
+
+                html += '</svg>';
+            }
+
+            formationDiv.innerHTML = html;
+
+            // 添加保存按钮
+            const saveBtn = document.createElement('button');
+            saveBtn.textContent = '保存队形图';
+            saveBtn.style.marginTop = '16px';
+            saveBtn.style.backgroundColor = 'orange';
+            saveBtn.style.color = 'white';
+            saveBtn.style.border = 'none';
+            saveBtn.style.padding = '8px 16px';
+            saveBtn.style.borderRadius = '4px';
+            saveBtn.onclick = saveFormation;
+            formationDiv.appendChild(saveBtn);
+
+            function showError(msg) {
+                errorDiv.innerText = msg;
+                errorDiv.style.display = 'block';
+            }
+
+            function saveFormation() {
+                // 创建canvas元素
+                const canvas = document.createElement('canvas');
+                canvas.width = 500;
+                canvas.height = 500;
+                const ctx = canvas.getContext('2d');
+
+                // 绘制白色背景
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // 如果是SVG格式的队形图
+                if (formationType === 'circle' || formationType === 'fan') {
+                    // 将SVG转换为图片
+                    const svg = formationDiv.querySelector('svg');
+                    const svgData = new XMLSerializer().serializeToString(svg);
+                    const img = new Image();
+
+                    img.onload = function() {
+                        ctx.drawImage(img, 0, 0);
+                        downloadCanvas(canvas);
+                    };
+
+                    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+                } else {
+                    // 处理表格队形
+                    const table = formationDiv.querySelector('table');
+                    html2canvas(table).then(canvas => {
+                        downloadCanvas(canvas);
+                    });
+                }
+            }
+
+            function downloadCanvas(canvas) {
+                // 创建下载链接
+                const link = document.createElement('a');
+                link.download = '队形图_' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }
+        }
+        // Fisher-Yates 洗牌算法
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // 添加html2canvas库引用
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+        document.head.appendChild(script);
+    </script>
+</body>
+
+</html>
